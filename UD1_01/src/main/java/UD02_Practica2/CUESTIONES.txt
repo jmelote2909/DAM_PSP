@@ -1,0 +1,63 @@
+# Práctica: Streaming de Vídeo con Hilos (UD02_Practica2)
+
+## Respuestas a las Cuestiones de Análisis
+
+---
+
+### 1. ¿Qué objetos son recursos compartidos en esta aplicación?
+* **`Origen`**: Recurso compartido exclusivamente entre los dos hilos `Descargador` para solicitar y recibir fragmentos correlativos.
+* **`BufferVideo`**: Recurso compartido entre los dos hilos `Descargador` (productores) y el hilo `Reproductor` (consumidor).
+
+---
+
+### 2. ¿Por qué Origen necesita `synchronized` si no utiliza `wait()` ni `notifyAll()`?
+Porque múltiples hilos (`Descargador-1` y `Descargador-2`) invocan concurrentemente al método `siguienteFrame()`, accediendo a la variable de estado compartida `siguiente`. 
+
+Se requiere **exclusión mutua** para evitar condiciones de carrera: si dos descargadores entraran al mismo tiempo, ambos podrían leer el mismo número de frame y entregar fragmentos duplicados. No necesita `wait()` ni `notifyAll()` porque no existe una condición de espera dependiente del estado: el servidor siempre dispone del siguiente fragmento o devuelve `null` si ya concluyó el vídeo.
+
+---
+
+### 3. ¿Qué problema podría producirse si `siguienteFrame()` no estuviera sincronizado?
+Una **condición de carrera**:
+1. Dos descargadores podrían leer el mismo valor de `siguiente` antes de que cualquiera de los dos lo incremente, descargando el mismo frame dos veces.
+2. La operación de incremento `siguiente++` no es atómica (lectura, modificación, escritura). Si ambos hilos la intercalan, se perderían incrementos, saltándose frames del vídeo.
+
+---
+
+### 4. ¿Quiénes actúan como productores respecto al BufferVideo? ¿Quién actúa como consumidor?
+* **Productores:** Los dos hilos `Descargador` (obtienen frames desde `Origen` y los depositan en `BufferVideo`).
+* **Consumidor:** El hilo `Reproductor` (retira frames del `BufferVideo` y los reproduce).
+
+---
+
+### 5. ¿Por qué un descargador debe ejecutar `wait()` cuando el buffer está lleno?
+Porque el buffer tiene una capacidad máxima finita (5 fragmentos). Si está lleno, el descargador no puede almacenar más datos. Al ejecutar `wait()`, el hilo se suspende y **libera el cerrojo** del buffer, permitiendo que el hilo `Reproductor` entre a retirar fragmentos y genere espacio libre.
+
+---
+
+### 6. ¿Qué ocurre con el monitor de BufferVideo cuando un hilo ejecuta `wait()`?
+Al invocar `wait()`, el hilo suspende su ejecución y **libera inmediatamente el cerrojo (monitor)** del objeto sobre el que sincroniza, pasando al conjunto de hilos en espera (*wait set*). Al ser despertado por `notifyAll()`, el hilo debe volver a competir por adquirir de nuevo el monitor antes de reanudar su ejecución en la instrucción siguiente al `wait()`.
+
+---
+
+### 7. ¿Por qué `retirar()` debe utilizar `while` y no `if` para comprobar si el buffer está vacío?
+Por dos motivos fundamentales de diseño concurrente:
+1. **Despertares espurios (*spurious wakeups*):** La especificación de Java permite que un hilo despierte del `wait()` sin que se haya emitido una señal explícita de `notify()` o `notifyAll()`.
+2. **Cambio de condición entre notificación y adquisición del cerrojo:** Entre el momento en que se notifica al hilo y el momento en que logra obtener el monitor, otro hilo podría haberse intercalado y consumido el elemento. El bucle `while` asegura que la condición de buffer vacío se vuelva a evaluar antes de intentar extraer un elemento.
+
+---
+
+### 8. ¿Qué diferencia existe entre `sleep()` y `wait()` en esta simulación?
+* **`Thread.sleep(ms)`:** Se utiliza fuera de las secciones críticas para simular el paso del tiempo real (latencia de red en la descarga o duración de la reproducción del frame). **No libera ningún cerrojo** que el hilo posea.
+* **`wait()`:** Se utiliza dentro de un bloque o método `synchronized` para la coordinación condicional entre hilos. **Libera el cerrojo del monitor** y suspende el hilo hasta recibir una notificación (`notifyAll()`).
+
+---
+
+### 9. ¿Por qué es preferible `notifyAll()` a `notify()` si existen varios descargadores?
+Porque `notify()` despierta a un único hilo arbitrario del *wait set*. Si despierta a un hilo del mismo tipo (por ejemplo, un descargador despierta a otro descargador mientras el buffer sigue lleno), este último volverá a dormirse y el hilo `Reproductor` nunca será despertado, provocando un interbloqueo o pérdida de señal (*lost notification*). `notifyAll()` despierta a todos los hilos en espera, garantizando que el hilo adecuado evalúe su condición y continúe.
+
+---
+
+### 10. Explica qué situación de la simulación representa el mensaje BUFFERING.
+Representa el momento en que la tasa de consumo es superior a la tasa de producción (el reproductor ha consumido todos los frames disponibles antes de que la red suministre el siguiente). El buffer queda vacío (0/5) y la reproducción debe pausarse temporalmente hasta que un descargador deposite un nuevo fragmento y lo notifique.
+

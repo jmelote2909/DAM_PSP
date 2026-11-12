@@ -1,0 +1,48 @@
+13. ¿Qué es la condición de carrera que aparece en esta práctica?
+
+Ocurre cuando múltiples hilos intentan consultar y modificar simultáneamente
+el saldo de un mismo fondo (leer saldo, restar/sumar y guardar). Como estas
+operaciones no son atómicas, los hilos se intercalan sobrescribiendo cambios
+ajenos o validando saldos que cambian inmediatamente después, provocando que
+el capital total final no cuadre (se pierda o cree dinero) o queden saldos negativos.
+
+
+14. ¿Qué diferencia existe entre sincronizar un método y usar synchronized(objeto)?
+
+- Sincronizar un método (`public synchronized void metodo()`) adquiere el bloqueo
+  intrínseco del objeto actual (`this`).
+- Un bloque `synchronized(objeto)` permite seleccionar explícitamente qué recurso
+  bloquear (incluso objetos externos a la clase actual o varios de forma anidada)
+  y limitar la sección crítica únicamente a las líneas de código estrictamente necesarias.
+
+
+15. ¿Por qué no basta con proteger por separado getSaldo() y retirar()?
+
+Porque entre la llamada a `getSaldo()` y la ejecución de `retirar()` otro hilo
+puede intercalarse y retirar saldo. Ambos hilos ven saldo suficiente en su respectiva
+comprobación, pero al ejecutar los dos la retirada el saldo final puede quedar en negativo
+o inconsistente. La comprobación y la retirada deben formar una única operación atómica.
+
+
+16. ¿Por qué una transferencia necesita bloquear dos objetos?
+
+Porque involucra dos recursos compartidos: el fondo de origen (del que se retira dinero)
+y el fondo de destino (en el que se ingresa dinero). Bloquear ambos garantiza que
+ningún otro hilo modifique ninguno de los dos fondos durante el transcurso de la
+transferencia, asegurando la consistencia atómica del movimiento global.
+
+
+17. ¿Cómo se produce el deadlock entre dos transferencias en sentidos opuestos?
+
+Si un hilo T1 transfiere de Fondo A a Fondo B (bloquea A e intenta bloquear B) y
+simultáneamente un hilo T2 transfiere de Fondo B a Fondo A (bloquea B e intenta bloquear A),
+cada hilo queda esperando indefinidamente a que el otro libere el recurso que necesita
+para continuar, produciéndose un interbloqueo circular (deadlock).
+
+
+18. ¿Por qué imponer un orden fijo de adquisición de bloqueos evita el deadlock?
+
+Porque rompe la condición de espera circular. Si todos los hilos adquieren siempre
+los bloqueos en el mismo orden global (por ejemplo, por orden alfabético de sus nombres),
+ningún hilo podrá solicitar el primer recurso si otro hilo ya lo ha adquirido para
+esa pareja, eliminando la posibilidad de que dos hilos se bloqueen mutuamente.
