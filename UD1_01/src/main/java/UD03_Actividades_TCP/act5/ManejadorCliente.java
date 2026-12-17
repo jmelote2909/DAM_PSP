@@ -18,11 +18,11 @@ public class ManejadorCliente implements Runnable {
 
     @Override
     public void run() {
-        try (
-                Socket s = this.socket;
-                BufferedReader entrada = new BufferedReader(new InputStreamReader(s.getInputStream()));
-                PrintWriter salida = new PrintWriter(s.getOutputStream(), true)
-        ) {
+        try {
+            Socket s = this.socket;
+            BufferedReader entrada = new BufferedReader(new InputStreamReader(s.getInputStream()));
+            PrintWriter salida = new PrintWriter(s.getOutputStream(), true);
+
             String mensaje;
             // 1. Mantener la conexión abierta atendiendo comandos hasta recibir SALIR
             while ((mensaje = entrada.readLine()) != null) {

@@ -12,13 +12,13 @@ public class Cliente {
     private static final int PUERTO = 5001;
 
     public static void main(String[] args) {
-        try (
-                // 1. Conectar con el servidor de reservas y abrir flujos de comunicación
-                Socket socket = new Socket(HOST, PUERTO);
-                BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-                PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
-                Scanner sc = new Scanner(System.in)
-        ) {
+        try {
+            // 1. Conectar con el servidor de reservas y abrir flujos de comunicación
+            Socket socket = new Socket(HOST, PUERTO);
+            BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
+            Scanner sc = new Scanner(System.in);
+
             System.out.println("Conectado al sistema de reservas.");
             System.out.println("Comandos: LISTAR, RESERVAR#<plaza>, CANCELAR#<plaza>, SALIR (plazas A1..A10)");
 
